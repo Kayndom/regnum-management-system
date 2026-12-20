@@ -636,8 +636,20 @@ export default function Loans() {
       ? await supabase.from('loan_term_instalments').select('*').eq('loan_id', loan.id).order('instalment_number')
       : { data: [] }
 
-    const displayRate = loan.interest_rate
-    const displayDuration = appData?.custom_duration_days || settings.loan_duration_days
+    const { data: rolloverRows, error: rolloverError } = await supabase.from('rollovers').select('*')
+      .eq('loan_id', loan.id).order('rollover_number', { ascending: false }).limit(1)
+    if (rolloverError) throw rolloverError
+    const latestRollover = rolloverRows?.[0] || null
+    const isRollover = Number(loan.rollover_count || 0) > 0 && Boolean(latestRollover)
+    const rolloverStart = latestRollover?.rolled_over_at ? new Date(latestRollover.rolled_over_at) : null
+    const rolloverDue = latestRollover?.new_due_date ? new Date(latestRollover.new_due_date) : new Date(loan.due_date)
+    const rolloverDurationDays = rolloverStart && Number.isFinite(rolloverDue.getTime())
+      ? Math.max(1, Math.round((rolloverDue.getTime() - rolloverStart.getTime()) / 86400000))
+      : null
+    const displayRate = isRollover ? latestRollover.new_interest_rate : loan.interest_rate
+    const displayDuration = isRollover && rolloverDurationDays
+      ? rolloverDurationDays
+      : (appData?.custom_duration_days || settings.loan_duration_days)
     const penaltyMethod = appData?.penalty_method || 'none'
     const penaltyRate = Number(appData?.penalty_rate || 0)
     const penaltyFee = Number(appData?.penalty_fixed_fee || 0)
@@ -713,12 +725,13 @@ export default function Loans() {
             </div>
           </div>
           <div>
-            <div class="doc-title">Loan Agreement</div>
-            <div class="doc-date">Date: ${new Date(loan.disbursed_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
-            <div class="doc-date">Due: ${new Date(loan.due_date).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+            <div class="doc-title">${isRollover ? `ROLLOVER AGREEMENT · #${latestRollover.rollover_number}` : "Loan Agreement"}</div>
+            <div class="doc-date">Date: ${(isRollover ? rolloverStart : new Date(loan.disbursed_at)).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+            <div class="doc-date">Due: ${(isRollover ? rolloverDue : new Date(loan.due_date)).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
           </div>
         </div>
 
+        ${isRollover ? `<div style="border:1px solid #fed7aa;background:#fff7ed;border-radius:8px;padding:10px;margin-bottom:10px;color:#9a3412;"><strong>ROLLOVER TERMS · CYCLE #${latestRollover.rollover_number}</strong><br>Previous outstanding: ${money(latestRollover.previous_outstanding)}<br>New rollover principal: ${money(latestRollover.new_principal)}<br>New duration: ${rolloverDurationDays || displayDuration} days · New interest rate: ${latestRollover.new_interest_rate}%<br>New due date: ${rolloverDue.toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" })}</div>` : ""}
         <div class="loan-summary">
           <div class="loan-summary-title">Loan Summary</div>
           <div class="loan-amount">₦${Number(loan.principal).toLocaleString()}</div><div class="loan-summary-title">${Number(loan.rollover_count || 0) > 0 ? "Current rollover capital" : "Original cash principal"}</div>
