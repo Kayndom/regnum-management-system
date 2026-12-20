@@ -528,8 +528,8 @@ export default function Loans() {
     const total = Number(latest?.new_total_owed ?? loan.total_owed ?? 0)
     const dueText = Number.isFinite(due.getTime()) ? due.toLocaleDateString('en-NG', { day:'numeric', month:'long', year:'numeric' }) : 'to be confirmed'
     const message = isMultiTerm
-      ? `Hello ${loan.guarantors?.full_name}, the multi-term loan for ${loan.applicants?.full_name} on ${settings?.business_name || 'REGNUM'} has entered rollover cycle #${latest?.rollover_number || loan.rollover_count || 1}. New principal: ₦${principal.toLocaleString()}. Total repayment: ₦${total.toLocaleString()}. Current outstanding: ₦${Number(loan.outstanding_balance).toLocaleString()}. Please refer to the agreed monthly instalment schedule. You remain the guarantor under the agreed terms.`
-      : `Hello ${loan.guarantors?.full_name}, the loan for ${loan.applicants?.full_name} on ${settings?.business_name || 'REGNUM'} has entered rollover cycle #${latest?.rollover_number || loan.rollover_count || 1}. Previous outstanding: ₦${Number(latest?.previous_outstanding || 0).toLocaleString()}. New rollover principal: ₦${principal.toLocaleString()}. Interest rate: ${rate}%. Duration: ${duration || '—'} days. Total repayment: ₦${total.toLocaleString()}. New due date: ${dueText}. Current outstanding: ₦${Number(loan.outstanding_balance).toLocaleString()}. You remain the guarantor under the agreed terms.`
+      ? `Hello ${loan.guarantors?.full_name}, the multi-term loan for ${loan.applicants?.full_name} on ${settings?.business_name || 'REGNUM'} has entered rollover cycle ${latest?.rollover_number || loan.rollover_count || 1}. New principal: ₦${principal.toLocaleString()}. Total repayment: ₦${total.toLocaleString()}. Current outstanding: ₦${Number(loan.outstanding_balance).toLocaleString()}. Please refer to the agreed monthly instalment schedule. You remain the guarantor under the agreed terms.`
+      : `Hello ${loan.guarantors?.full_name}, the loan for ${loan.applicants?.full_name} on ${settings?.business_name || 'REGNUM'} has entered rollover cycle ${latest?.rollover_number || loan.rollover_count || 1}. Previous outstanding: ₦${Number(latest?.previous_outstanding || 0).toLocaleString()}. New rollover principal: ₦${principal.toLocaleString()}. Interest rate: ${rate}%. Duration: ${duration || '—'} days. Total repayment: ₦${total.toLocaleString()}. New due date: ${dueText}. Current outstanding: ₦${Number(loan.outstanding_balance).toLocaleString()}. You remain the guarantor under the agreed terms.`
     return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
   }
 
@@ -745,13 +745,13 @@ export default function Loans() {
             </div>
           </div>
           <div>
-            <div class="doc-title">${isRollover ? `ROLLOVER AGREEMENT · #${latestRollover.rollover_number}` : "Loan Agreement"}</div>
+            <div class="doc-title">${isRollover ? `ROLLOVER AGREEMENT · ${latestRollover.rollover_number}` : "Loan Agreement"}</div>
             <div class="doc-date">Date: ${(isRollover ? rolloverStart : new Date(loan.disbursed_at)).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
             <div class="doc-date">Due: ${(isRollover ? rolloverDue : new Date(loan.due_date)).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
           </div>
         </div>
 
-        ${isRollover ? `<div style="border:1px solid #fed7aa;background:#fff7ed;border-radius:8px;padding:10px;margin-bottom:10px;color:#9a3412;"><strong>ROLLOVER TERMS · CYCLE #${latestRollover.rollover_number}</strong><br>Previous outstanding: ${money(latestRollover.previous_outstanding)}<br>New rollover principal: ${money(latestRollover.new_principal)}<br>New duration: ${rolloverDurationDays || displayDuration} days · New interest rate: ${latestRollover.new_interest_rate}%<br>New due date: ${rolloverDue.toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" })}</div>` : ""}
+        ${isRollover ? `<div style="border:1px solid #fed7aa;background:#fff7ed;border-radius:8px;padding:10px;margin-bottom:10px;color:#9a3412;"><strong>ROLLOVER TERMS · CYCLE ${latestRollover.rollover_number}</strong><br>Previous outstanding: ${money(latestRollover.previous_outstanding)}<br>New rollover principal: ${money(latestRollover.new_principal)}<br>New duration: ${rolloverDurationDays || displayDuration} days · New interest rate: ${latestRollover.new_interest_rate}%<br>New due date: ${rolloverDue.toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" })}</div>` : ""}
         <div class="loan-summary">
           <div class="loan-summary-title">Loan Summary</div>
           <div class="loan-amount">₦${Number(loan.principal).toLocaleString()}</div><div class="loan-summary-title">${Number(loan.rollover_count || 0) > 0 ? "Current rollover capital" : "Original cash principal"}</div>
@@ -1241,7 +1241,7 @@ export default function Loans() {
                       <div key={r.id} className="rounded-xl p-3 border border-orange-100" style={{ background: '#fffbf5' }}>
                         <div className="flex justify-between items-start">
                           <div>
-                            <p className="text-xs font-bold text-orange-600">Rollover #{r.rollover_number}</p>
+                            <p className="text-xs font-bold text-orange-600">Rollover {r.rollover_number}</p>
                             <p className="text-xs text-gray-500 mt-0.5">Previous outstanding: ₦{Number(r.previous_outstanding).toLocaleString()}</p>
                             <p className="text-xs text-gray-500">New total: ₦{Number(r.new_total_owed).toLocaleString()} at {r.new_interest_rate}%</p>
                           </div>
@@ -1282,7 +1282,7 @@ export default function Loans() {
                         <div>
                           <p className="text-sm font-semibold text-gray-700">₦{Number(inst.amount_paid).toLocaleString()}</p>
                           <p className="text-xs text-gray-500">
-                            {getRecordedPaymentCycle(selectedLoan, inst) === null ? 'Legacy payment · cycle not verified' : getRecordedPaymentCycle(selectedLoan, inst) === 0 ? 'Original loan cycle' : `Rollover cycle #${getRecordedPaymentCycle(selectedLoan, inst)}`}
+                            {getRecordedPaymentCycle(selectedLoan, inst) === null ? 'Legacy payment · cycle not verified' : getRecordedPaymentCycle(selectedLoan, inst) === 0 ? 'Original loan cycle' : `Rollover cycle ${getRecordedPaymentCycle(selectedLoan, inst)}`}
                             {Number.isFinite(Number(inst.allocated_principal)) && Number(inst.allocated_principal) + Number(inst.allocated_interest) > 0 ? ` · Principal ₦${Number(inst.allocated_principal).toLocaleString()} · Interest ₦${Number(inst.allocated_interest).toLocaleString()}` : ''}
                           </p>
                           {inst.note && <p className="text-xs text-gray-400">{inst.note}</p>}
