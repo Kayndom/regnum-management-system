@@ -217,7 +217,7 @@ export default function Loanees() {
                             </p>
                             {loan.instalments.map(inst => (
                               <div key={inst.id} className="flex justify-between text-xs text-gray-500">
-                                <span>₦{Number(inst.amount_paid).toLocaleString()} · {getRecordedPaymentCycle(loan, inst) === null ? 'Cycle unverified' : getRecordedPaymentCycle(loan, inst) === 0 ? 'Original cycle' : `Rollover #${getRecordedPaymentCycle(loan, inst)}`}</span>
+                                <span>₦{Number(inst.amount_paid).toLocaleString()} · {getRecordedPaymentCycle(loan, inst) === null ? 'Cycle unverified' : getRecordedPaymentCycle(loan, inst) === 0 ? 'Original cycle' : `Rollover ${getRecordedPaymentCycle(loan, inst)}`}</span>
                                 <span>{new Date(inst.payment_date).toLocaleDateString('en-NG', {
                                   day: 'numeric', month: 'short', year: 'numeric'
                                 })}</span>
