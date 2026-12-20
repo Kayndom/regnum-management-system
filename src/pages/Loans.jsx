@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import MainLayout from '../layouts/MainLayout'
 import { supabase } from '../lib/supabase'
-import { logLoanToSheets, logPaymentToSheets } from '../lib/sheets'
+import { logLoanToSheets, logPaymentToSheets, logRolloverToSheets } from '../lib/sheets'
 
 function getRecordedPaymentCycle(loan, instalment) {
   const explicitCycle = Number(instalment.rollover_number || 0)
@@ -337,6 +337,9 @@ export default function Loans() {
       payment_date: instalment.date,
       note: instalment.note,
       recorded_at: new Date().toISOString(),
+      rollover_number: Number(result.rollover_number || 0),
+      allocated_principal: Number(result.allocated_principal || 0),
+      allocated_interest: Number(result.allocated_interest || 0),
     }, selectedLoan.applicants?.full_name)
 
     setInstalment({ amount: '', date: '', note: '' })
@@ -494,6 +497,15 @@ export default function Loans() {
       return
     }
 
+    const [{ data: rolloverRows }, { data: refreshedLoan }] = await Promise.all([
+      supabase.from('rollovers').select('*').eq('loan_id', loan.id).order('rollover_number', { ascending: false }).limit(1),
+      supabase.from('loans').select('*, applicants(*), guarantors(*)').eq('id', loan.id).single(),
+    ])
+    if (rolloverRows?.[0] && refreshedLoan) {
+      await logRolloverToSheets(rolloverRows[0], refreshedLoan.applicants?.full_name)
+      await logLoanToSheets(refreshedLoan, refreshedLoan.applicants, refreshedLoan.guarantors)
+    }
+
     rolloverLock.current = false
     setSelectedLoan(null)
     setRollovers([])
@@ -505,11 +517,19 @@ export default function Loans() {
 
   function getWhatsAppRolloverLink(loan, settings) {
     const rawPhone = loan.guarantors?.phone || ''
-    const phone = rawPhone.startsWith('0') ? '234' + rawPhone.slice(1) : rawPhone
+    const phone = rawPhone.startsWith('0') ? '234' + rawPhone.slice(1) : rawPhone.replace(/[^0-9]/g, '')
     const isMultiTerm = loan.loan_type === 'multi_term'
+    const latest = [...rollovers].filter(row => row.loan_id === loan.id).sort((a,b) => Number(b.rollover_number)-Number(a.rollover_number))[0]
+    const start = latest?.rolled_over_at ? new Date(latest.rolled_over_at) : null
+    const due = latest?.new_due_date ? new Date(latest.new_due_date) : new Date(loan.due_date)
+    const duration = start && Number.isFinite(due.getTime()) ? Math.max(1, Math.round((due-start)/86400000)) : null
+    const rate = Number(latest?.new_interest_rate ?? loan.interest_rate ?? 0)
+    const principal = Number(latest?.new_principal ?? loan.principal ?? 0)
+    const total = Number(latest?.new_total_owed ?? loan.total_owed ?? 0)
+    const dueText = Number.isFinite(due.getTime()) ? due.toLocaleDateString('en-NG', { day:'numeric', month:'long', year:'numeric' }) : 'to be confirmed'
     const message = isMultiTerm
-      ? `Hello ${loan.guarantors?.full_name}, the multi-term loan for ${loan.applicants?.full_name} on ${settings?.business_name || 'Regnum Ventures'} has been rolled over following the agreed process. The new loan carries monthly instalments. Outstanding amount: ₦${Number(loan.outstanding_balance).toLocaleString()}. You remain the guarantor under the new agreed terms.`
-      : `Hello ${loan.guarantors?.full_name}, this is to notify you that the loan for ${loan.applicants?.full_name} on ${settings?.business_name || 'Regnum Ventures'} has been rolled over. A new loan term of ${settings?.loan_duration_days || 30} days has started at ${settings?.penalty_interest_rate || 20}% interest. Outstanding amount: ₦${Number(loan.outstanding_balance).toLocaleString()}. You remain the guarantor for this loan.`
+      ? `Hello ${loan.guarantors?.full_name}, the multi-term loan for ${loan.applicants?.full_name} on ${settings?.business_name || 'REGNUM'} has entered rollover cycle #${latest?.rollover_number || loan.rollover_count || 1}. New principal: ₦${principal.toLocaleString()}. Total repayment: ₦${total.toLocaleString()}. Current outstanding: ₦${Number(loan.outstanding_balance).toLocaleString()}. Please refer to the agreed monthly instalment schedule. You remain the guarantor under the agreed terms.`
+      : `Hello ${loan.guarantors?.full_name}, the loan for ${loan.applicants?.full_name} on ${settings?.business_name || 'REGNUM'} has entered rollover cycle #${latest?.rollover_number || loan.rollover_count || 1}. Previous outstanding: ₦${Number(latest?.previous_outstanding || 0).toLocaleString()}. New rollover principal: ₦${principal.toLocaleString()}. Interest rate: ${rate}%. Duration: ${duration || '—'} days. Total repayment: ₦${total.toLocaleString()}. New due date: ${dueText}. Current outstanding: ₦${Number(loan.outstanding_balance).toLocaleString()}. You remain the guarantor under the agreed terms.`
     return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
   }
 
