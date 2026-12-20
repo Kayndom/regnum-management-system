@@ -1121,9 +1121,12 @@ export default function Loans() {
                             </span>
                           )}
                         </div>
+                        <p className="text-xs text-gray-500">
+                          {loan.rollover_count > 0 ? 'Current rollover capital' : 'Original principal'}: <strong className="text-slate-700">₦{Number(loan.principal).toLocaleString()}</strong>
+                          {' · '}Total repayment: ₦{Number(loan.total_owed).toLocaleString()}
+                        </p>
                         <p className="text-xs text-gray-400">
-                          ₦{Number(loan.total_owed).toLocaleString()} total · Due:{' '}
-                          {new Date(loan.due_date).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
+                          Due: {new Date(loan.due_date).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
                         </p>
                       </div>
                       <div className="text-right space-y-1">
