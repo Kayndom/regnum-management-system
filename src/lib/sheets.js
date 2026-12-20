@@ -41,7 +41,7 @@ export async function logLoanToSheets(loan, applicant, guarantor) {
 export async function logPaymentToSheets(payment, loanee) {
   await sendToSheets(
     'Payments',
-    ['ID', 'Loan ID', 'Loanee', 'Amount Paid', 'Payment Date', 'Note', 'Recorded At'],
+    ['ID', 'Loan ID', 'Loanee', 'Amount Paid', 'Payment Date', 'Note', 'Recorded At', 'Rollover Number', 'Allocated Principal', 'Allocated Interest'],
     [
       payment.id,
       payment.loan_id,
@@ -50,7 +50,18 @@ export async function logPaymentToSheets(payment, loanee) {
       payment.payment_date,
       payment.note,
       payment.recorded_at,
+      payment.rollover_number ?? 0,
+      payment.allocated_principal ?? '',
+      payment.allocated_interest ?? '',
     ]
+  )
+}
+
+export async function logRolloverToSheets(rollover, loanee) {
+  await sendToSheets(
+    'Rollovers',
+    ['Loan ID', 'Loanee', 'Rollover Number', 'Previous Outstanding', 'New Principal', 'Interest Rate', 'New Interest Amount', 'New Total Owed', 'Rollover Date', 'New Due Date'],
+    [rollover.loan_id, loanee, rollover.rollover_number, rollover.previous_outstanding, rollover.new_principal, rollover.new_interest_rate, rollover.new_interest_amount, rollover.new_total_owed, rollover.rolled_over_at, rollover.new_due_date]
   )
 }
 
